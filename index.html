@@ -296,6 +296,51 @@
   .score-line.warn .ic{color:var(--amber);}
   .score-line.warn{color:var(--text-dim);}
 
+  /* Onboarding modal */
+  .modal-overlay{
+    position:fixed;inset:0;background:rgba(4,10,6,0.75);
+    backdrop-filter:blur(6px);z-index:100;
+    display:flex;align-items:center;justify-content:center;
+    padding:20px;
+  }
+  .modal-card{
+    width:100%;max-width:420px;
+    background:linear-gradient(160deg,#17301f,#0c1a11);
+    border:1px solid var(--line);border-radius:var(--radius);
+    padding:26px 24px;
+    box-shadow:0 30px 60px -20px rgba(0,0,0,0.7);
+    max-height:88vh;overflow-y:auto;
+  }
+  .modal-steps{display:flex;gap:6px;margin-bottom:18px;}
+  .modal-step-dot{flex:1;height:4px;border-radius:100px;background:rgba(255,255,255,0.1);}
+  .modal-step-dot.done{background:var(--green);}
+  .modal-title{font-size:16px;font-weight:700;margin-bottom:6px;}
+  .modal-sub{font-size:12.5px;color:var(--text-dim);margin-bottom:18px;line-height:1.5;}
+  .modal-card label{margin-top:10px;}
+  .modal-actions{display:flex;gap:10px;margin-top:20px;}
+  .btn-ghost{
+    flex:1;background:var(--surface-2);border:1px solid var(--line);color:var(--text-dim);
+    padding:13px;border-radius:100px;font-size:13px;cursor:pointer;font-weight:600;
+  }
+  .btn-primary{
+    flex:2;background:var(--green);border:none;color:#04150a;
+    padding:13px;border-radius:100px;font-size:13px;cursor:pointer;font-weight:700;
+    box-shadow:0 8px 20px -6px var(--green-glow);
+  }
+  .modal-link{color:var(--green);text-decoration:none;font-size:12px;}
+
+  .sync-btn{
+    display:flex;align-items:center;gap:6px;
+    background:var(--surface-2);border:1px solid var(--line);
+    color:var(--text-dim);font-size:11px;font-family:'IBM Plex Mono',monospace;
+    padding:6px 12px;border-radius:100px;cursor:pointer;
+  }
+  .sync-dot{width:6px;height:6px;border-radius:50%;background:var(--text-dim);}
+  .sync-dot.ok{background:var(--green);box-shadow:0 0 6px var(--green-glow);}
+  .sync-dot.busy{background:var(--amber);animation:pulse 1s infinite;}
+  .sync-dot.err{background:var(--red);}
+  @keyframes pulse{50%{opacity:0.3;}}
+
   @media(max-width:600px){
     .cards{grid-template-columns:1fr 1fr 1fr;}
     form{grid-template-columns:1fr;}
@@ -307,8 +352,61 @@
 
 <header>
   <div class="logo"><span class="logo-dot"></span>Ticker</div>
-  <div class="date-tag" id="today"></div>
+  <div style="display:flex;align-items:center;gap:10px;">
+    <div class="sync-btn" id="syncBtn"><span class="sync-dot" id="syncDot"></span><span id="syncLabel">sync</span></div>
+    <div class="date-tag" id="today"></div>
+  </div>
 </header>
+
+<div id="onboardModal" class="modal-overlay" style="display:none;">
+  <div class="modal-card">
+    <div class="modal-steps">
+      <div class="modal-step-dot" id="dot1"></div>
+      <div class="modal-step-dot" id="dot2"></div>
+      <div class="modal-step-dot" id="dot3"></div>
+    </div>
+
+    <div id="stepGit">
+      <div class="modal-title">Синхронизация через GitHub</div>
+      <div class="modal-sub">Чтобы данные были одинаковыми на телефоне и компьютере, Ticker хранит их в приватном GitHub Gist. Нужен Personal Access Token с правом <b>gist</b>.<br><a class="modal-link" href="https://github.com/settings/tokens/new?description=Ticker&scopes=gist" target="_blank">Создать токен →</a></div>
+      <label>GitHub token (можно пропустить)</label>
+      <input type="password" id="inGithubToken" placeholder="ghp_...">
+      <label>Gist ID (оставь пустым — создастся новый)</label>
+      <input type="text" id="inGistId" placeholder="необязательно">
+      <div class="modal-actions">
+        <button class="btn-ghost" id="skipGit">Пропустить</button>
+        <button class="btn-primary" id="nextGit">Далее</button>
+      </div>
+    </div>
+
+    <div id="stepGroq" style="display:none;">
+      <div class="modal-title">AI-помощник (Groq)</div>
+      <div class="modal-sub">Ключ понадобится для будущего AI-чата с анализом трат. Бесплатный ключ можно получить на console.groq.com.<br><a class="modal-link" href="https://console.groq.com/keys" target="_blank">Получить ключ →</a></div>
+      <label>Groq API key (можно пропустить)</label>
+      <input type="password" id="inGroqKey" placeholder="gsk_...">
+      <div class="modal-actions">
+        <button class="btn-ghost" id="skipGroq">Пропустить</button>
+        <button class="btn-primary" id="nextGroq">Далее</button>
+      </div>
+    </div>
+
+    <div id="stepCurrency" style="display:none;">
+      <div class="modal-title">Валюта</div>
+      <div class="modal-sub">В какой валюте вести учёт? Можно поменять позже в настройках.</div>
+      <label>Валюта</label>
+      <select id="inCurrency">
+        <option value="EUR">€ Евро</option>
+        <option value="USD">$ Доллар США</option>
+        <option value="RUB">₽ Рубль</option>
+        <option value="GBP">£ Фунт</option>
+        <option value="UAH">₴ Гривна</option>
+      </select>
+      <div class="modal-actions">
+        <button class="btn-primary" id="finishOnboard" style="flex:1;">Начать пользоваться</button>
+      </div>
+    </div>
+  </div>
+</div>
 
 <div id="storageWarning" style="display:none;margin:0 20px 10px;padding:10px 14px;background:rgba(255,107,107,0.12);border:1px solid rgba(255,107,107,0.35);border-radius:14px;font-size:12px;color:#ffb3b3;">
   ⚠ Браузер блокирует сохранение данных на этой странице (часто бывает при открытии файла напрямую). Операции будут видны, но пропадут при перезагрузке — залей файл на GitHub Pages или открой через сервер, чтобы данные сохранялись.
@@ -322,7 +420,7 @@
 
   <div class="hero">
     <div class="hero-label">Текущий баланс</div>
-    <div class="hero-balance"><span class="cur">€</span><span id="balanceVal">0.00</span></div>
+    <div class="hero-balance"><span class="cur" id="curSymbolHero">€</span><span id="balanceVal">0.00</span></div>
     <div class="hero-delta" id="deltaVal"></div>
     <div id="chart-wrap">
       <svg id="chartSvg" viewBox="0 0 600 120" preserveAspectRatio="none">
@@ -341,11 +439,11 @@
   <div class="cards">
     <div class="card">
       <div class="card-label">Доход, мес.</div>
-      <div class="card-value income mono" id="monthIncome">€0</div>
+      <div class="card-value income mono" id="monthIncome">0</div>
     </div>
     <div class="card">
       <div class="card-label">Расход, мес.</div>
-      <div class="card-value expense mono" id="monthExpense">€0</div>
+      <div class="card-value expense mono" id="monthExpense">0</div>
     </div>
     <div class="card">
       <div class="card-label">Операций</div>
@@ -456,20 +554,33 @@ let storageAvailable = true;
 })();
 
 let state = load();
+if(!state.settings) state.settings = {};
+if(!state.transactions) state.transactions = [];
+if(!state.limits) state.limits = {};
+if(!state.updatedAt) state.updatedAt = 0;
+
+const CURRENCIES = {
+  EUR:'€', USD:'$', RUB:'₽', GBP:'£', UAH:'₴'
+};
+function curSymbol(){
+  return CURRENCIES[state.settings?.currency] || '€';
+}
 
 function load(){
   try{
     const raw = localStorage.getItem(STORE_KEY);
     if(raw) return JSON.parse(raw);
   }catch(e){}
-  return {transactions:[], limits:{}};
+  return {transactions:[], limits:{}, settings:{}, updatedAt:0};
 }
 function save(){
+  state.updatedAt = Date.now();
   try{
     localStorage.setItem(STORE_KEY, JSON.stringify(state));
   }catch(e){
     storageAvailable = false;
   }
+  scheduleSyncPush();
 }
 
 function fmtMoney(n){
@@ -559,6 +670,7 @@ function monthKey(d){
 function renderHero(){
   const balance = state.transactions.reduce((sum,t)=> sum + (t.type==='income'?t.amount:-t.amount), 0);
   document.getElementById('balanceVal').textContent = fmtMoney(balance);
+  document.getElementById('curSymbolHero').textContent = curSymbol();
 
   const now = new Date();
   const thisMonth = monthKey(now);
@@ -578,7 +690,7 @@ function renderHero(){
     deltaEl.style.color = 'var(--text-dim)';
   } else {
     const sign = delta>=0?'+':'';
-    deltaEl.textContent = `${sign}€${fmtMoney(Math.abs(delta))} к прошлому месяцу`;
+    deltaEl.textContent = `${sign}${curSymbol()}${fmtMoney(Math.abs(delta))} к прошлому месяцу`;
     deltaEl.style.color = delta>=0 ? 'var(--green)' : 'var(--red)';
   }
 }
@@ -589,8 +701,8 @@ function renderCards(){
   const monthTx = state.transactions.filter(t=>monthKey(t.date)===thisMonth);
   const income = monthTx.filter(t=>t.type==='income').reduce((s,t)=>s+t.amount,0);
   const expense = monthTx.filter(t=>t.type==='expense').reduce((s,t)=>s+t.amount,0);
-  document.getElementById('monthIncome').textContent = '€'+fmtMoney(income);
-  document.getElementById('monthExpense').textContent = '€'+fmtMoney(expense);
+  document.getElementById('monthIncome').textContent = curSymbol()+fmtMoney(income);
+  document.getElementById('monthExpense').textContent = curSymbol()+fmtMoney(expense);
   document.getElementById('txCount').textContent = state.transactions.length;
 }
 
@@ -639,7 +751,7 @@ function renderLimits(){
         <div class="limit-row-main">
           <div class="limit-top">
             <span class="limit-cat">${catName(cat,'expense')}</span>
-            <span class="limit-nums">€${fmtMoney(spent)} / €${fmtMoney(limit)}</span>
+            <span class="limit-nums">${curSymbol()}${fmtMoney(spent)} / ${curSymbol()}${fmtMoney(limit)}</span>
           </div>
           <div class="bar-bg"><div class="bar-fill ${cls}" style="width:${pct}%"></div></div>
         </div>
@@ -666,7 +778,7 @@ function renderTxList(){
           <span class="tx-date">${dateStr}</span>
         </div>
         <div style="display:flex;align-items:center;">
-          <span class="tx-amt ${t.type}">${sign}€${fmtMoney(t.amount)}</span>
+          <span class="tx-amt ${t.type}">${sign}${curSymbol()}${fmtMoney(t.amount)}</span>
           <button class="tx-del" onclick="deleteTx('${t.id}')">✕</button>
         </div>
       </div>
@@ -683,7 +795,7 @@ function renderTicker(){
     byCat[t.category] = (byCat[t.category]||0) + t.amount;
   });
   const items = Object.entries(byCat).map(([cat,amt])=>{
-    return `<span class="up">${catName(cat,'expense')} €${fmtMoney(amt)}</span>`;
+    return `<span class="up">${catName(cat,'expense')} ${curSymbol()}${fmtMoney(amt)}</span>`;
   });
   if(items.length===0){
     items.push('<span>Добавь операции, чтобы увидеть ленту</span>');
@@ -795,6 +907,174 @@ document.getElementById('today').textContent = new Date().toLocaleDateString('ru
 
 if(!storageAvailable){
   document.getElementById('storageWarning').style.display = 'block';
+}
+
+/* ===== Онбординг ===== */
+const onboardModal = document.getElementById('onboardModal');
+const stepGit = document.getElementById('stepGit');
+const stepGroq = document.getElementById('stepGroq');
+const stepCurrency = document.getElementById('stepCurrency');
+const dots = [document.getElementById('dot1'), document.getElementById('dot2'), document.getElementById('dot3')];
+
+function showStep(n){
+  stepGit.style.display = n===1 ? 'block':'none';
+  stepGroq.style.display = n===2 ? 'block':'none';
+  stepCurrency.style.display = n===3 ? 'block':'none';
+  dots.forEach((d,i)=> d.classList.toggle('done', i < n));
+}
+function openOnboarding(prefill){
+  if(prefill){
+    document.getElementById('inGithubToken').value = state.settings.githubToken || '';
+    document.getElementById('inGistId').value = state.settings.gistId || '';
+    document.getElementById('inGroqKey').value = state.settings.groqKey || '';
+    document.getElementById('inCurrency').value = state.settings.currency || 'EUR';
+  }
+  showStep(1);
+  onboardModal.style.display = 'flex';
+}
+function closeOnboarding(){
+  onboardModal.style.display = 'none';
+}
+
+document.getElementById('nextGit').addEventListener('click', ()=>{
+  state.settings.githubToken = document.getElementById('inGithubToken').value.trim();
+  state.settings.gistId = document.getElementById('inGistId').value.trim();
+  showStep(2);
+});
+document.getElementById('skipGit').addEventListener('click', ()=>{ showStep(2); });
+
+document.getElementById('nextGroq').addEventListener('click', ()=>{
+  state.settings.groqKey = document.getElementById('inGroqKey').value.trim();
+  showStep(3);
+});
+document.getElementById('skipGroq').addEventListener('click', ()=>{ showStep(3); });
+
+document.getElementById('finishOnboard').addEventListener('click', async ()=>{
+  state.settings.currency = document.getElementById('inCurrency').value;
+  state.settings.onboarded = true;
+  save();
+  closeOnboarding();
+  renderAll();
+  if(state.settings.githubToken){
+    await syncPull();
+    await syncPush();
+  }
+});
+
+document.getElementById('syncBtn').addEventListener('click', ()=>{
+  if(state.settings.githubToken){
+    syncPull().then(()=>syncPush());
+  } else {
+    openOnboarding(true);
+  }
+});
+
+// Repurpose bottom-nav gear icon to reopen settings
+const gearNav = document.querySelectorAll('.nav-item')[3];
+if(gearNav) gearNav.addEventListener('click', ()=> openOnboarding(true));
+
+if(!state.settings.onboarded){
+  openOnboarding(false);
+}
+
+/* ===== Синхронизация через GitHub Gist ===== */
+const GIST_FILENAME = 'ticker-data.json';
+let syncLock = false;
+let syncPushTimer = null;
+
+function setSyncStatus(status){
+  // status: 'idle' | 'busy' | 'ok' | 'err' | 'off'
+  const dot = document.getElementById('syncDot');
+  const label = document.getElementById('syncLabel');
+  dot.className = 'sync-dot' + (status==='busy'?' busy':status==='ok'?' ok':status==='err'?' err':'');
+  label.textContent = status==='busy' ? 'sync...' : status==='ok' ? 'synced' : status==='err' ? 'error' : status==='off' ? 'sync' : 'sync';
+}
+
+function scheduleSyncPush(){
+  if(!state.settings || !state.settings.githubToken) return;
+  clearTimeout(syncPushTimer);
+  syncPushTimer = setTimeout(()=>{ syncPush(); }, 1500);
+}
+
+async function syncPush(){
+  if(!state.settings.githubToken || syncLock) return;
+  syncLock = true;
+  setSyncStatus('busy');
+  try{
+    const payload = {
+      transactions: state.transactions,
+      limits: state.limits,
+      currency: state.settings.currency,
+      updatedAt: state.updatedAt
+    };
+    const body = {
+      description: 'Ticker finance tracker data',
+      files: { [GIST_FILENAME]: { content: JSON.stringify(payload, null, 2) } }
+    };
+    let url = 'https://api.github.com/gists';
+    let method = 'POST';
+    if(state.settings.gistId){
+      url = `https://api.github.com/gists/${state.settings.gistId}`;
+      method = 'PATCH';
+    }
+    const res = await fetch(url, {
+      method,
+      headers:{
+        'Authorization': `token ${state.settings.githubToken}`,
+        'Accept': 'application/vnd.github+json',
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(body)
+    });
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    const data = await res.json();
+    if(!state.settings.gistId){
+      state.settings.gistId = data.id;
+      try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){}
+    }
+    setSyncStatus('ok');
+  }catch(e){
+    setSyncStatus('err');
+  }
+  syncLock = false;
+}
+
+async function syncPull(){
+  if(!state.settings.githubToken || !state.settings.gistId || syncLock) return;
+  syncLock = true;
+  setSyncStatus('busy');
+  try{
+    const res = await fetch(`https://api.github.com/gists/${state.settings.gistId}`, {
+      headers:{
+        'Authorization': `token ${state.settings.githubToken}`,
+        'Accept': 'application/vnd.github+json'
+      }
+    });
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    const data = await res.json();
+    const file = data.files && data.files[GIST_FILENAME];
+    if(file && file.content){
+      const remote = JSON.parse(file.content);
+      if((remote.updatedAt||0) > (state.updatedAt||0)){
+        state.transactions = remote.transactions || [];
+        state.limits = remote.limits || {};
+        if(remote.currency) state.settings.currency = remote.currency;
+        state.updatedAt = remote.updatedAt;
+        try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){}
+        renderAll();
+      }
+    }
+    setSyncStatus('ok');
+  }catch(e){
+    setSyncStatus('err');
+  }
+  syncLock = false;
+}
+
+if(state.settings.githubToken){
+  syncPull();
+} else {
+  setSyncStatus('off');
 }
 
 renderAll();
