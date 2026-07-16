@@ -418,7 +418,7 @@
 
 <main>
 
-  <div class="hero">
+  <div class="hero" id="navHome">
     <div class="hero-label">Текущий баланс</div>
     <div class="hero-balance"><span class="cur" id="curSymbolHero">€</span><span id="balanceVal">0.00</span></div>
     <div class="hero-delta" id="deltaVal"></div>
@@ -451,7 +451,7 @@
     </div>
   </div>
 
-  <section>
+  <section id="navCharts">
     <h2>Финансовый рейтинг</h2>
     <div class="score-wrap">
       <div class="score-gauge">
@@ -495,6 +495,26 @@
 
   <section>
     <div class="section-head">
+      <h2>Импорт из банка (CSV)</h2>
+      <div class="icon-btn" id="csvHelpBtn" title="Как это работает">?</div>
+    </div>
+    <div class="modal-sub" id="csvHelp" style="display:none;margin-bottom:12px;">
+      Выгрузи историю операций из приложения банка в CSV (обычно: профиль счёта → экспорт/выписка → CSV). Загрузи файл — приложение само найдёт даты, суммы и описания и добавит операции, дубликаты пропустит.
+    </div>
+    <input type="file" id="csvFile" accept=".csv" style="display:none;">
+    <button class="btn-ghost" id="csvUploadBtn" style="width:100%;">📄 Загрузить CSV выписку</button>
+    <div id="csvPreviewWrap" style="display:none;margin-top:14px;">
+      <div style="font-size:12px;color:var(--text-dim);margin-bottom:8px;" id="csvSummary"></div>
+      <div class="tx-list" id="csvPreviewList" style="max-height:240px;overflow-y:auto;"></div>
+      <div class="modal-actions">
+        <button class="btn-ghost" id="csvCancelBtn">Отмена</button>
+        <button class="btn-primary" id="csvConfirmBtn">Импортировать</button>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head">
       <h2>Лимиты бюджета</h2>
       <div class="icon-btn" id="limitsEditBtn" title="Удалить лимит">✕</div>
     </div>
@@ -506,7 +526,7 @@
     </div>
   </section>
 
-  <section>
+  <section id="navHistory">
     <h2>Последние операции</h2>
     <div class="tx-list" id="txList"></div>
   </section>
@@ -514,10 +534,10 @@
 </main>
 
 <div class="bottom-nav">
-  <div class="nav-item active" title="Главная">⌂</div>
-  <div class="nav-item" title="История">≡</div>
-  <div class="nav-item" title="Графики">◐</div>
-  <div class="nav-item" title="Настройки">⚙</div>
+  <div class="nav-item active" title="Главная" data-target="navHome">⌂</div>
+  <div class="nav-item" title="История" data-target="navHistory">≡</div>
+  <div class="nav-item" title="Графики" data-target="navCharts">◐</div>
+  <div class="nav-item" title="Настройки" data-target="settings">⚙</div>
 </div>
 
 <script>
@@ -661,6 +681,131 @@ function deleteLimit(cat){
   save();
   renderLimits();
 }
+
+/* ===== Импорт CSV из банка ===== */
+document.getElementById('csvHelpBtn').addEventListener('click', ()=>{
+  const el = document.getElementById('csvHelp');
+  el.style.display = el.style.display==='none' ? 'block' : 'none';
+});
+
+const csvFileInput = document.getElementById('csvFile');
+document.getElementById('csvUploadBtn').addEventListener('click', ()=> csvFileInput.click());
+
+const CATEGORY_KEYWORDS = {
+  food: ['spar','billa','hofer','lidl','rewe','restaurant','café','cafe','mcdonald','supermarket','grocery','edeka'],
+  transport: ['öbb','oebb','wienerlinien','uber','taxi','tankstelle','fuel','benzin','shell','omv','parking'],
+  housing: ['miete','rent','vermieter','hausverwaltung'],
+  utilities: ['strom','wien energie','gas','internet','magenta','a1 telekom','drei'],
+  fun: ['netflix','spotify','cinema','kino','steam','playstation'],
+  health: ['apotheke','pharmacy','arzt','doctor'],
+  subs: ['subscription','abo','patreon'],
+  clothes: ['h&m','zara','clothing'],
+  education: ['school','uni','course','udemy'],
+};
+function guessCategory(desc){
+  const d = (desc||'').toLowerCase();
+  for(const [cat, words] of Object.entries(CATEGORY_KEYWORDS)){
+    if(words.some(w=>d.includes(w))) return cat;
+  }
+  return 'other';
+}
+
+function parseCSV(text){
+  const rows = text.split(/\r?\n/).filter(r=>r.trim().length>0);
+  if(rows.length===0) return [];
+  const delim = rows[0].includes(';') && !rows[0].includes(',') ? ';' : ',';
+  const header = rows[0].split(delim).map(h=>h.trim().toLowerCase().replace(/["']/g,''));
+
+  const dateIdx = header.findIndex(h=>/date|datum|дата/.test(h));
+  const amountIdx = header.findIndex(h=>/amount|betrag|sum|сумма/.test(h));
+  const descIdx = header.findIndex(h=>/desc|purpose|verwendungszweck|text|merchant|описание|назначение/.test(h));
+
+  const out = [];
+  for(let i=1;i<rows.length;i++){
+    const cols = rows[i].split(delim).map(c=>c.trim().replace(/^["']|["']$/g,''));
+    if(cols.length < 2) continue;
+    const rawDate = dateIdx>=0 ? cols[dateIdx] : cols[0];
+    const rawAmount = amountIdx>=0 ? cols[amountIdx] : cols.find(c=>/^-?[\d.,]+$/.test(c));
+    const rawDesc = descIdx>=0 ? cols[descIdx] : cols.filter((c,ci)=>ci!==dateIdx && ci!==amountIdx).join(' ');
+    if(!rawAmount) continue;
+    const amountNum = parseFloat(String(rawAmount).replace(/\s/g,'').replace(',', '.'));
+    if(isNaN(amountNum) || amountNum===0) continue;
+
+    let dateObj = new Date(rawDate);
+    if(isNaN(dateObj.getTime())){
+      const m = String(rawDate).match(/(\d{1,2})[.\/](\d{1,2})[.\/](\d{2,4})/);
+      if(m) dateObj = new Date(`${m[3].length===2?'20'+m[3]:m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`);
+    }
+    if(isNaN(dateObj.getTime())) dateObj = new Date();
+
+    out.push({
+      type: amountNum>=0 ? 'income' : 'expense',
+      amount: Math.abs(amountNum),
+      category: guessCategory(rawDesc),
+      note: (rawDesc||'').slice(0,60),
+      date: dateObj.toISOString(),
+    });
+  }
+  return out;
+}
+
+function txHash(t){
+  return `${t.date.slice(0,10)}_${t.amount}_${t.type}`;
+}
+
+let pendingImport = [];
+csvFileInput.addEventListener('change', (e)=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ()=>{
+    const parsed = parseCSV(reader.result);
+    const existingHashes = new Set(state.transactions.map(txHash));
+    pendingImport = parsed.filter(t=>!existingHashes.has(txHash(t)));
+    const skipped = parsed.length - pendingImport.length;
+
+    document.getElementById('csvSummary').textContent =
+      `Найдено ${parsed.length} операций, новых: ${pendingImport.length}${skipped>0?`, пропущено дублей: ${skipped}`:''}`;
+
+    document.getElementById('csvPreviewList').innerHTML = pendingImport.slice(0,50).map(t=>{
+      const d = new Date(t.date).toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'});
+      const sign = t.type==='income'?'+':'-';
+      return `
+        <div class="tx-row">
+          <div class="tx-left">
+            <span class="tx-cat">${catName(t.category,t.type)}${t.note?' · '+t.note:''}</span>
+            <span class="tx-date">${d}</span>
+          </div>
+          <span class="tx-amt ${t.type}">${sign}${curSymbol()}${fmtMoney(t.amount)}</span>
+        </div>
+      `;
+    }).join('') || '<div class="empty">Нет новых операций для импорта</div>';
+
+    document.getElementById('csvPreviewWrap').style.display = pendingImport.length ? 'block' : 'block';
+  };
+  reader.readAsText(file);
+});
+
+document.getElementById('csvCancelBtn').addEventListener('click', ()=>{
+  pendingImport = [];
+  document.getElementById('csvPreviewWrap').style.display = 'none';
+  csvFileInput.value = '';
+});
+
+document.getElementById('csvConfirmBtn').addEventListener('click', ()=>{
+  if(pendingImport.length===0) return;
+  pendingImport.forEach(t=>{
+    state.transactions.unshift({
+      id: Date.now().toString(36)+Math.random().toString(36).slice(2,6),
+      ...t
+    });
+  });
+  save();
+  renderAll();
+  pendingImport = [];
+  document.getElementById('csvPreviewWrap').style.display = 'none';
+  csvFileInput.value = '';
+});
 
 function monthKey(d){
   const dt = new Date(d);
@@ -969,9 +1114,20 @@ document.getElementById('syncBtn').addEventListener('click', ()=>{
   }
 });
 
-// Repurpose bottom-nav gear icon to reopen settings
-const gearNav = document.querySelectorAll('.nav-item')[3];
-if(gearNav) gearNav.addEventListener('click', ()=> openOnboarding(true));
+// Bottom nav: scroll to section + active state; gear opens settings
+document.querySelectorAll('.nav-item').forEach(item=>{
+  item.addEventListener('click', ()=>{
+    document.querySelectorAll('.nav-item').forEach(n=>n.classList.remove('active'));
+    item.classList.add('active');
+    const target = item.dataset.target;
+    if(target === 'settings'){
+      openOnboarding(true);
+      return;
+    }
+    const el = document.getElementById(target);
+    if(el) el.scrollIntoView({behavior:'smooth', block:'start'});
+  });
+});
 
 if(!state.settings.onboarded){
   openOnboarding(false);
