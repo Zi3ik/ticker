@@ -96,23 +96,35 @@
       linear-gradient(160deg, #17301f 0%, #0c1a11 100%);
     border:1px solid var(--line);
     border-radius:var(--radius);
-    padding:26px 24px 12px;
+    padding:24px 24px 12px;
     margin-bottom:14px;
     box-shadow:0 20px 50px -20px rgba(0,0,0,0.6), inset 0 1px 0 rgba(255,255,255,0.04);
     overflow:hidden;
   }
+  .hero::before{
+    content:"";position:absolute;inset:0;pointer-events:none;
+    background-image:repeating-linear-gradient(115deg, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px, transparent 1px, transparent 26px);
+    mix-blend-mode:overlay;
+  }
+  .hero-top{display:flex;justify-content:space-between;align-items:flex-start;}
   .hero-label{font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:1.5px;}
+  .hero-tag{
+    font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--text-dim);
+    border:1px solid var(--line);border-radius:100px;padding:3px 10px;
+    letter-spacing:1px;
+  }
   .hero-balance{
     font-family:'IBM Plex Mono',monospace;
-    font-size:40px;
+    font-size:38px;
     font-weight:600;
+    letter-spacing:-1px;
     color:var(--text);
     margin:6px 0 2px;
   }
-  .hero-balance .cur{color:var(--green);}
+  .hero-balance .cur{color:var(--green);margin-right:2px;}
   .hero-delta{font-family:'IBM Plex Mono',monospace;font-size:12px;}
 
-  #chart-wrap{margin-top:14px;margin-left:-24px;margin-right:-24px;}
+  #chart-wrap{margin-top:14px;margin-left:-24px;margin-right:-24px;position:relative;z-index:1;}
   svg{display:block;width:100%;height:110px;}
   .balance-line{
     fill:none;
@@ -221,12 +233,13 @@
     padding:12px 6px;border-bottom:1px solid var(--line);
   }
   .tx-row:last-child{border-bottom:none;}
-  .tx-left{display:flex;flex-direction:column;gap:2px;}
-  .tx-cat{font-size:13px;color:var(--text);}
+  .tx-left{display:flex;align-items:center;gap:12px;}
+  .tx-left-text{display:flex;flex-direction:column;gap:2px;}
+  .tx-cat{font-size:13.5px;color:var(--text);font-weight:500;}
   .tx-date{font-size:11px;color:var(--text-dim);font-family:'IBM Plex Mono',monospace;}
-  .tx-amt{font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;}
+  .tx-amt{font-family:'IBM Plex Mono',monospace;font-size:14px;font-weight:600;letter-spacing:-0.2px;}
   .tx-amt.income{color:var(--green);}
-  .tx-amt.expense{color:var(--red);}
+  .tx-amt.expense{color:var(--text);}
   .tx-del{
     background:none;border:none;color:var(--text-dim);cursor:pointer;
     font-size:14px;margin-left:10px;
@@ -235,8 +248,8 @@
   .empty{color:var(--text-dim);font-size:13px;text-align:center;padding:20px 0;}
 
   .limits{display:flex;flex-direction:column;gap:16px;}
-  .limit-row .limit-top{display:flex;justify-content:space-between;font-size:12px;margin-bottom:7px;}
-  .limit-cat{color:var(--text);}
+  .limit-row .limit-top{display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:7px;}
+  .limit-cat{color:var(--text);display:flex;align-items:center;gap:8px;}
   .limit-nums{font-family:'IBM Plex Mono',monospace;color:var(--text-dim);}
   .bar-bg{height:7px;background:rgba(0,0,0,0.3);border-radius:100px;overflow:hidden;}
   .bar-fill{height:100%;background:var(--green);border-radius:100px;transition:width .3s;box-shadow:0 0 8px var(--green-glow);}
@@ -341,6 +354,11 @@
   .sync-dot.err{background:var(--red);}
   @keyframes pulse{50%{opacity:0.3;}}
 
+  .cat-badge{
+    display:inline-flex;align-items:center;justify-content:center;
+    border-radius:50%;flex-shrink:0;line-height:1;
+  }
+
   @media(max-width:600px){
     .cards{grid-template-columns:1fr 1fr 1fr;}
     form{grid-template-columns:1fr;}
@@ -419,7 +437,10 @@
 <main>
 
   <div class="hero" id="navHome">
-    <div class="hero-label">Текущий баланс</div>
+    <div class="hero-top">
+      <div class="hero-label">Текущий баланс</div>
+      <div class="hero-tag" id="heroCurTag">EUR</div>
+    </div>
     <div class="hero-balance"><span class="cur" id="curSymbolHero">€</span><span id="balanceVal">0.00</span></div>
     <div class="hero-delta" id="deltaVal"></div>
     <div id="chart-wrap">
@@ -432,6 +453,7 @@
         </defs>
         <polygon class="balance-fill" id="areaPath" points=""></polygon>
         <polyline class="balance-line" id="linePath" points=""></polyline>
+        <circle id="chartDot" r="4" fill="#4dff9a" opacity="0" style="filter:drop-shadow(0 0 6px rgba(77,255,154,0.8));"></circle>
       </svg>
     </div>
   </div>
@@ -534,31 +556,39 @@
 </main>
 
 <div class="bottom-nav">
-  <div class="nav-item active" title="Главная" data-target="navHome">⌂</div>
-  <div class="nav-item" title="История" data-target="navHistory">≡</div>
-  <div class="nav-item" title="Графики" data-target="navCharts">◐</div>
-  <div class="nav-item" title="Настройки" data-target="settings">⚙</div>
+  <div class="nav-item active" title="Главная" data-target="navHome">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9"/></svg>
+  </div>
+  <div class="nav-item" title="История" data-target="navHistory">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M3 12h18M3 18h12"/></svg>
+  </div>
+  <div class="nav-item" title="Графики" data-target="navCharts">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M12 20V4M20 20v-7"/></svg>
+  </div>
+  <div class="nav-item" title="Настройки" data-target="settings">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+  </div>
 </div>
 
 <script>
 const CATEGORIES = [
-  {id:'housing',name:'🏠 Жильё'},
-  {id:'food',name:'🍔 Еда'},
-  {id:'transport',name:'🚗 Транспорт'},
-  {id:'utilities',name:'💡 Коммуналка'},
-  {id:'fun',name:'🎮 Развлечения'},
-  {id:'clothes',name:'👕 Одежда'},
-  {id:'health',name:'💊 Здоровье'},
-  {id:'education',name:'📚 Образование'},
-  {id:'invest',name:'💰 Инвестиции'},
-  {id:'subs',name:'📦 Подписки'},
-  {id:'other',name:'✳️ Другое'},
+  {id:'housing',name:'Жильё',icon:'🏠',color:'#a78bfa'},
+  {id:'food',name:'Еда',icon:'🍔',color:'#ff9f5a'},
+  {id:'transport',name:'Транспорт',icon:'🚗',color:'#4dc4ff'},
+  {id:'utilities',name:'Коммуналка',icon:'💡',color:'#ffd84d'},
+  {id:'fun',name:'Развлечения',icon:'🎮',color:'#ff6bcb'},
+  {id:'clothes',name:'Одежда',icon:'👕',color:'#5affc0'},
+  {id:'health',name:'Здоровье',icon:'💊',color:'#ff6b6b'},
+  {id:'education',name:'Образование',icon:'📚',color:'#7c9cff'},
+  {id:'invest',name:'Инвестиции',icon:'💰',color:'#4dff9a'},
+  {id:'subs',name:'Подписки',icon:'📦',color:'#c084fc'},
+  {id:'other',name:'Другое',icon:'✳️',color:'#9aa5a0'},
 ];
 const INCOME_CATEGORIES = [
-  {id:'salary',name:'💼 Зарплата'},
-  {id:'gift',name:'🎁 Подарок'},
-  {id:'freelance',name:'🧑‍💻 Фриланс'},
-  {id:'other_income',name:'✳️ Другое'},
+  {id:'salary',name:'Зарплата',icon:'💼',color:'#4dff9a'},
+  {id:'gift',name:'Подарок',icon:'🎁',color:'#ff6bcb'},
+  {id:'freelance',name:'Фриланс',icon:'🧑\u200d💻',color:'#4dc4ff'},
+  {id:'other_income',name:'Другое',icon:'✳️',color:'#9aa5a0'},
 ];
 
 const STORE_KEY = 'ticker_state_v1';
@@ -611,6 +641,15 @@ function catName(id, type){
   const c = list.find(c=>c.id===id);
   return c ? c.name : id;
 }
+function catMeta(id, type){
+  const list = type==='income' ? INCOME_CATEGORIES : CATEGORIES;
+  return list.find(c=>c.id===id) || {id, name:id, icon:'✳️', color:'#9aa5a0'};
+}
+function catBadge(id, type, size){
+  const m = catMeta(id, type);
+  const s = size || 32;
+  return `<span class="cat-badge" style="width:${s}px;height:${s}px;font-size:${Math.round(s*0.5)}px;background:${m.color}22;box-shadow:inset 0 0 0 1px ${m.color}33;">${m.icon}</span>`;
+}
 
 let currentType = 'expense';
 const btnExpense = document.getElementById('btnExpense');
@@ -620,7 +659,7 @@ const limitCategorySelect = document.getElementById('limitCategory');
 
 function populateCategorySelect(sel, type){
   const list = type==='income' ? INCOME_CATEGORIES : CATEGORIES;
-  sel.innerHTML = list.map(c=>`<option value="${c.id}">${c.name}</option>`).join('');
+  sel.innerHTML = list.map(c=>`<option value="${c.id}">${c.icon} ${c.name}</option>`).join('');
 }
 
 function setType(type){
@@ -773,15 +812,18 @@ csvFileInput.addEventListener('change', (e)=>{
       return `
         <div class="tx-row">
           <div class="tx-left">
-            <span class="tx-cat">${catName(t.category,t.type)}${t.note?' · '+t.note:''}</span>
-            <span class="tx-date">${d}</span>
+            ${catBadge(t.category,t.type,30)}
+            <div class="tx-left-text">
+              <span class="tx-cat">${catName(t.category,t.type)}</span>
+              <span class="tx-date">${d}${t.note?' · '+t.note:''}</span>
+            </div>
           </div>
           <span class="tx-amt ${t.type}">${sign}${curSymbol()}${fmtMoney(t.amount)}</span>
         </div>
       `;
     }).join('') || '<div class="empty">Нет новых операций для импорта</div>';
 
-    document.getElementById('csvPreviewWrap').style.display = pendingImport.length ? 'block' : 'block';
+    document.getElementById('csvPreviewWrap').style.display = 'block';
   };
   reader.readAsText(file);
 });
@@ -816,6 +858,7 @@ function renderHero(){
   const balance = state.transactions.reduce((sum,t)=> sum + (t.type==='income'?t.amount:-t.amount), 0);
   document.getElementById('balanceVal').textContent = fmtMoney(balance);
   document.getElementById('curSymbolHero').textContent = curSymbol();
+  document.getElementById('heroCurTag').textContent = state.settings?.currency || 'EUR';
 
   const now = new Date();
   const thisMonth = monthKey(now);
@@ -862,6 +905,7 @@ function renderChart(){
   if(points.length<2){
     document.getElementById('linePath').setAttribute('points','');
     document.getElementById('areaPath').setAttribute('points','');
+    document.getElementById('chartDot').setAttribute('opacity','0');
     return;
   }
   const w=600,h=120,pad=6;
@@ -874,6 +918,11 @@ function renderChart(){
   const areaPts = `${pad},${h-pad} ` + linePts + ` ${w-pad},${h-pad}`;
   document.getElementById('linePath').setAttribute('points', linePts);
   document.getElementById('areaPath').setAttribute('points', areaPts);
+
+  const lastX = xs[xs.length-1], lastY = ysScaled[ysScaled.length-1];
+  document.getElementById('chartDot').setAttribute('cx', lastX);
+  document.getElementById('chartDot').setAttribute('cy', lastY);
+  document.getElementById('chartDot').setAttribute('opacity', '1');
 }
 
 function renderLimits(){
@@ -895,7 +944,7 @@ function renderLimits(){
       <div class="limit-row">
         <div class="limit-row-main">
           <div class="limit-top">
-            <span class="limit-cat">${catName(cat,'expense')}</span>
+            <span class="limit-cat">${catBadge(cat,'expense',22)}${catName(cat,'expense')}</span>
             <span class="limit-nums">${curSymbol()}${fmtMoney(spent)} / ${curSymbol()}${fmtMoney(limit)}</span>
           </div>
           <div class="bar-bg"><div class="bar-fill ${cls}" style="width:${pct}%"></div></div>
@@ -919,8 +968,11 @@ function renderTxList(){
     return `
       <div class="tx-row">
         <div class="tx-left">
-          <span class="tx-cat">${catName(t.category,t.type)}${t.note?' · '+t.note:''}</span>
-          <span class="tx-date">${dateStr}</span>
+          ${catBadge(t.category,t.type,34)}
+          <div class="tx-left-text">
+            <span class="tx-cat">${catName(t.category,t.type)}</span>
+            <span class="tx-date">${dateStr}${t.note?' · '+t.note:''}</span>
+          </div>
         </div>
         <div style="display:flex;align-items:center;">
           <span class="tx-amt ${t.type}">${sign}${curSymbol()}${fmtMoney(t.amount)}</span>
@@ -940,7 +992,8 @@ function renderTicker(){
     byCat[t.category] = (byCat[t.category]||0) + t.amount;
   });
   const items = Object.entries(byCat).map(([cat,amt])=>{
-    return `<span class="up">${catName(cat,'expense')} ${curSymbol()}${fmtMoney(amt)}</span>`;
+    const m = catMeta(cat,'expense');
+    return `<span class="up">${m.icon} ${m.name} ${curSymbol()}${fmtMoney(amt)}</span>`;
   });
   if(items.length===0){
     items.push('<span>Добавь операции, чтобы увидеть ленту</span>');
